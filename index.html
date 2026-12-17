@@ -1,136 +1,678 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ESP32 Cloud Audio Relay Test</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      background: #080808;
-      color: #f4f4f5;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Drake — Room & Chat Console</title>
+<style>
+  :root {
+    --bg: #0b141a;
+    --panel: #111b21;
+    --panel-2: #202c33;
+    --border: #2a3942;
+    --text: #e9edef;
+    --muted: #8696a0;
+    --accent: #00a884;
+    --accent-hover: #06cf9c;
+    --bubble-in: #202c33;
+    --bubble-out: #005c4b;
+    --danger: #f15c6d;
+    --warn: #f59e0b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Top Bar */
+  header {
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(135deg, #00a884, #0b5c4d);
+    display: grid; place-items: center; font-weight: 700; font-size: 16px; color: #fff;
+  }
+  .brand h1 { font-size: 15px; font-weight: 600; }
+  .status-line { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); display: inline-block; }
+  .dot.on { background: var(--accent); }
+
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .tab-btn, .icon-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12.5px;
+    transition: 0.15s;
+  }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #041310; font-weight: 600; }
+  .icon-btn:hover, .tab-btn:hover:not(.active) { background: rgba(255,255,255,0.06); }
+
+  /* Layout */
+  .app { display: flex; flex: 1; min-height: 0; }
+
+  /* Chat Column */
+  .chat-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(0,168,132,0.04), transparent 40%),
+      radial-gradient(circle at 80% 80%, rgba(0,92,75,0.06), transparent 40%),
+      var(--bg);
+  }
+  .chat-toolbar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .mode-toggle {
+    display: flex;
+    background: var(--panel-2);
+    border-radius: 8px;
+    padding: 2px;
+    border: 1px solid var(--border);
+  }
+  .mode-toggle button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .mode-toggle button.active { background: var(--accent); color: #041310; }
+
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 6%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .msg {
+    max-width: 78%;
+    padding: 8px 12px 6px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    line-height: 1.42;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    position: relative;
+    box-shadow: 0 1px 1px rgba(0,0,0,0.25);
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--bubble-out);
+    border-top-right-radius: 2px;
+  }
+  .msg.assistant {
+    align-self: flex-start;
+    background: var(--bubble-in);
+    border-top-left-radius: 2px;
+  }
+  .msg.system {
+    align-self: center;
+    background: rgba(32,44,51,0.85);
+    color: var(--muted);
+    font-size: 11.5px;
+    padding: 5px 12px;
+    border-radius: 999px;
+  }
+  .msg-meta {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: rgba(233,237,239,0.58);
+    margin-top: 3px;
+  }
+  .tag {
+    background: rgba(0,168,132,0.18);
+    color: #53e3c2;
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+
+  .composer {
+    background: var(--panel-2);
+    border-top: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .composer input {
+    flex: 1;
+    background: #2a3942;
+    border: none;
+    outline: none;
+    color: var(--text);
+    padding: 11px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  .composer input::placeholder { color: var(--muted); }
+  .send-btn {
+    background: var(--accent);
+    color: #041310;
+    border: none;
+    padding: 11px 18px;
+    border-radius: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 13.5px;
+  }
+  .send-btn:hover { background: var(--accent-hover); }
+  .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Lights Panel */
+  .lights-pane {
+    width: 360px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 16px;
+    gap: 14px;
+  }
+  .section-note {
+    background: rgba(0,168,132,0.1);
+    border: 1px solid rgba(0,168,132,0.3);
+    color: #a9f0de;
+    font-size: 12px;
+    padding: 9px 11px;
+    border-radius: 8px;
+    line-height: 1.4;
+  }
+  .card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; }
+  .card-title { font-size: 14px; font-weight: 600; }
+  .card-sub { font-size: 11px; color: var(--muted); }
+
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ctrl-btn {
+    border: 1px solid var(--border);
+    background: #17232a;
+    color: var(--text);
+    padding: 9px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: 0.15s;
+  }
+  .ctrl-btn.on { background: rgba(0,168,132,0.2); border-color: var(--accent); color: #5ef2d1; }
+  .ctrl-btn.off { background: rgba(241,92,109,0.14); border-color: rgba(241,92,109,0.5); color: #ff9aa5; }
+  .ctrl-btn:hover { filter: brightness(1.12); }
+
+  .color-row { display: flex; align-items: center; gap: 8px; }
+  input[type="color"] {
+    width: 44px; height: 36px; border: 1px solid var(--border);
+    border-radius: 8px; background: transparent; cursor: pointer; padding: 2px;
+  }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+  .swatch {
+    width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2);
+    cursor: pointer; transition: transform 0.12s;
+  }
+  .swatch:hover { transform: scale(1.12); }
+
+  .preset-list { display: flex; flex-wrap: wrap; gap: 7px; }
+  .preset-chip {
+    background: #17232a;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .preset-chip:hover { border-color: var(--accent); color: #5ef2d1; }
+
+  /* Settings Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 14px; width: 100%; max-width: 420px; padding: 18px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .modal h2 { font-size: 16px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .field input {
+    background: #111b21; border: 1px solid var(--border); color: var(--text);
+    padding: 9px 11px; border-radius: 8px; font-size: 13px;
+  }
+
+  /* Responsive */
+  @media (max-width: 860px) {
+    .app { position: relative; }
+    .lights-pane {
+      position: absolute; inset: 0; width: 100%; border-left: none;
+      display: none; z-index: 10;
     }
-    .card {
-      width: 100%;
-      max-width: 440px;
-      background: rgba(20, 20, 22, 0.9);
-      border: 1px solid rgba(217, 4, 41, 0.35);
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
-    }
-    h1 {
-      font-size: 1.15rem;
-      letter-spacing: 0.5px;
-      margin-bottom: 6px;
-      color: #ffffff;
-    }
-    .sub {
-      font-size: 0.82rem;
-      color: #a1a1aa;
-      margin-bottom: 18px;
-      word-break: break-all;
-    }
-    .input-row {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    input {
-      flex: 1;
-      background: #121214;
-      border: 1px solid #27272a;
-      border-radius: 10px;
-      padding: 11px 14px;
-      color: #fff;
-      font-size: 0.95rem;
-      outline: none;
-    }
-    input:focus { border-color: #D90429; }
-    button {
-      background: #D90429;
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 11px 18px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: opacity 0.15s ease;
-    }
-    button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .status {
-      font-size: 0.85rem;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: #121214;
-      border: 1px solid #27272a;
-      color: #d4d4d8;
-      margin-bottom: 16px;
-      min-height: 40px;
-    }
-    audio {
-      width: 100%;
-      height: 42px;
-      border-radius: 8px;
-      outline: none;
-    }
-  </style>
+    .app.show-lights .lights-pane { display: flex; }
+    .app.show-lights .chat-pane { display: none; }
+    .msg { max-width: 88%; }
+  }
+</style>
 </head>
 <body>
-  <div class="card">
-    <h1>Cloud Audio Relay Tester</h1>
-    <div class="sub">Server: https://esp32-panel-mvuv.onrender.com</div>
 
-    <div class="input-row">
-      <input id="queryInput" type="text" value="Naksha Seedhe Maut" placeholder="Enter song name..." />
-      <button id="playBtn" onclick="playTrack()">Play</button>
+<header>
+  <div class="brand">
+    <div class="avatar">D</div>
+    <div>
+      <h1>Drake</h1>
+      <div class="status-line">
+        <span class="dot" id="serverDot"></span>
+        <span id="statusText">Checking server...</span>
+      </div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="tab-btn active" id="tabChat" onclick="setMobileTab('chat')">Chat</button>
+    <button class="tab-btn" id="tabLights" onclick="setMobileTab('lights')">Lights</button>
+    <button class="icon-btn" onclick="openSettings()">⚙️</button>
+  </div>
+</header>
+
+<div class="app" id="appRoot">
+  <!-- WHATSAPP-STYLE CHAT PANE -->
+  <section class="chat-pane">
+    <div class="chat-toolbar">
+      <div class="mode-toggle">
+        <button id="modePersonal" class="active" onclick="setMode('personal')">Personal</button>
+        <button id="modeBusiness" onclick="setMode('business')">Business</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="sessionLabel" style="color:var(--muted);"></span>
+        <button class="icon-btn" style="padding:4px 8px;font-size:11px;" onclick="loadChatHistory()">↻ Sync</button>
+      </div>
     </div>
 
-    <div id="statusBox" class="status">Ready. Click Play to resolve & stream.</div>
+    <div class="messages" id="messages"></div>
 
-    <audio id="player" controls preload="none"></audio>
+    <form class="composer" onsubmit="handleSend(event)">
+      <input type="text" id="chatInput" placeholder="Message Drake (e.g. turn on side lights blue, schedule reminder...)" autocomplete="off" />
+      <button type="submit" class="send-btn" id="sendBtn">Send</button>
+    </form>
+  </section>
+
+  <!-- SEPARATE LIGHT CONTROL PANE (ROUTES ALL COMMANDS THROUGH DRAKE AI) -->
+  <aside class="lights-pane">
+    <div class="section-note">
+      Every button here <strong>asks Drake AI</strong> via <code>/drake/chat</code> instead of firing directly—so Drake decides, executes over MQTT, and logs it in chat.
+    </div>
+
+    <!-- Master All Lights -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">All Lights</div>
+          <div class="card-sub">Master switch (side + neon)</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="ctrl-btn on" onclick="askDrakeLight('Turn ON all my room lights.')">All ON</button>
+        <button class="ctrl-btn off" onclick="askDrakeLight('Turn OFF all my room lights.')">All OFF</button>
+      </div>
+    </div>
+
+    <!-- Side Lights (CLK-BLEDDM) -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Side Lights (RGB)</div>
+          <div class="card-sub">CLK-BLEDDM · ON/OFF + Colors</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="ctrl-btn on" onclick="askDrakeLight('Turn ON my side lights.')">Side ON</button>
+        <button class="ctrl-btn off" onclick="askDrakeLight('Turn OFF my side lights.')">Side OFF</button>
+      </div>
+      <div class="color-row">
+        <input type="color" id="sideColorPicker" value="#6b21a8" />
+        <button class="ctrl-btn" style="flex:1;" onclick="applySideColor()">Ask Drake: Set Color</button>
+      </div>
+      <div class="swatches">
+        <div class="swatch" style="background:#ef4444" title="Red" onclick="askDrakeLight('Set my side lights to red (#EF4444).')"></div>
+        <div class="swatch" style="background:#3b82f6" title="Blue" onclick="askDrakeLight('Set my side lights to blue (#3B82F6).')"></div>
+        <div class="swatch" style="background:#a855f7" title="Purple" onclick="askDrakeLight('Set my side lights to purple (#A855F7).')"></div>
+        <div class="swatch" style="background:#00a884" title="Teal" onclick="askDrakeLight('Set my side lights to teal (#00A884).')"></div>
+        <div class="swatch" style="background:#f59e0b" title="Warm Amber" onclick="askDrakeLight('Set my side lights to warm amber (#F59E0B).')"></div>
+        <div class="swatch" style="background:#f8fafc" title="White" onclick="askDrakeLight('Set my side lights to pure white (#FFFFFF).')"></div>
+      </div>
+    </div>
+
+    <!-- Neon Light (GATT--DEMO) -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Neon Light</div>
+          <div class="card-sub">GATT--DEMO · Power only (no colors)</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="ctrl-btn on" onclick="askDrakeLight('Turn ON my neon light.')">Neon ON</button>
+        <button class="ctrl-btn off" onclick="askDrakeLight('Turn OFF my neon light.')">Neon OFF</button>
+      </div>
+    </div>
+
+    <!-- Saved Presets -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Saved Presets</div>
+          <div class="card-sub">Loaded from Drake memory</div>
+        </div>
+        <button class="icon-btn" style="padding:3px 8px;font-size:11px;" onclick="loadPresets()">↻</button>
+      </div>
+      <div class="preset-list" id="presetList">
+        <span class="card-sub">Loading presets...</span>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h2>Server Settings</h2>
+    <div class="field">
+      <label>Server URL</label>
+      <input id="cfgUrl" placeholder="https://drakewaha.onrender.com" />
+    </div>
+    <div class="field">
+      <label>API Key (x-api-key)</label>
+      <input id="cfgKey" placeholder="1234" />
+    </div>
+    <div class="field">
+      <label>Session ID</label>
+      <input id="cfgSession" placeholder="web-himnish" />
+    </div>
+    <div class="field">
+      <label>Your Name</label>
+      <input id="cfgName" placeholder="Himnish" />
+    </div>
+    <div class="btn-row" style="margin-top:6px;">
+      <button class="ctrl-btn" onclick="closeSettings()">Cancel</button>
+      <button class="ctrl-btn on" onclick="saveSettings()">Save & Connect</button>
+    </div>
   </div>
+</div>
 
-  <script>
-    const BASE_URL = "https://esp32-panel-mvuv.onrender.com";
-    const queryInput = document.getElementById("queryInput");
-    const playBtn = document.getElementById("playBtn");
-    const statusBox = document.getElementById("statusBox");
-    const player = document.getElementById("player");
+<script>
+  const DEFAULTS = {
+    url: 'https://drakewaha.onrender.com',
+    key: '1234',
+    session: 'web-himnish',
+    name: 'Himnish',
+    mode: 'personal'
+  };
 
-    async function playTrack() {
-      const q = queryInput.value.trim();
-      if (!q) return;
+  let cfg = {
+    url: localStorage.getItem('drake_url') || DEFAULTS.url,
+    key: localStorage.getItem('drake_key') || DEFAULTS.key,
+    session: localStorage.getItem('drake_session') || DEFAULTS.session,
+    name: localStorage.getItem('drake_name') || DEFAULTS.name,
+    mode: localStorage.getItem('drake_mode') || DEFAULTS.mode
+  };
 
-      playBtn.disabled = true;
-      statusBox.textContent = `Resolving "${q}" on Render... (may take 15-40s if server was sleeping)`;
+  const messagesEl = document.getElementById('messages');
+  const chatInput = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('sendBtn');
 
-      try {
-        // 1. Tell Render server to resolve the track URL via yt-dlp
-        const res = await fetch(`${BASE_URL}/play?q=${encodeURIComponent(q)}`);
-        const data = await res.json();
+  function setMobileTab(tab) {
+    const root = document.getElementById('appRoot');
+    document.getElementById('tabChat').classList.toggle('active', tab === 'chat');
+    document.getElementById('tabLights').classList.toggle('active', tab === 'lights');
+    root.classList.toggle('show-lights', tab === 'lights');
+  }
 
-        if (!res.ok) {
-          throw new Error(data.details || data.error || "Server error");
-        }
+  function setMode(mode) {
+    cfg.mode = mode;
+    localStorage.setItem('drake_mode', mode);
+    document.getElementById('modePersonal').classList.toggle('active', mode === 'personal');
+    document.getElementById('modeBusiness').classList.toggle('active', mode === 'business');
+  }
 
-        statusBox.textContent = `Streaming: ${data.query}`;
+  function openSettings() {
+    document.getElementById('cfgUrl').value = cfg.url;
+    document.getElementById('cfgKey').value = cfg.key;
+    document.getElementById('cfgSession').value = cfg.session;
+    document.getElementById('cfgName').value = cfg.name;
+    document.getElementById('settingsModal').classList.add('open');
+  }
 
-        // 2. Point <audio> to /stream with a cache-buster timestamp so browser opens a fresh stream
-        player.src = `${BASE_URL}/stream?t=${Date.now()}`;
-        await player.play();
-      } catch (err) {
-        statusBox.textContent = `Error: ${err.message}`;
-      } finally {
-        playBtn.disabled = false;
+  function closeSettings() {
+    document.getElementById('settingsModal').classList.remove('open');
+  }
+
+  function saveSettings() {
+    cfg.url = document.getElementById('cfgUrl').value.trim().replace(/\/+$/, '') || DEFAULTS.url;
+    cfg.key = document.getElementById('cfgKey').value.trim() || DEFAULTS.key;
+    cfg.session = document.getElementById('cfgSession').value.trim() || DEFAULTS.session;
+    cfg.name = document.getElementById('cfgName').value.trim() || DEFAULTS.name;
+
+    localStorage.setItem('drake_url', cfg.url);
+    localStorage.setItem('drake_key', cfg.key);
+    localStorage.setItem('drake_session', cfg.session);
+    localStorage.setItem('drake_name', cfg.name);
+
+    document.getElementById('sessionLabel').textContent = cfg.session;
+    closeSettings();
+    checkHealth();
+    loadChatHistory();
+    loadPresets();
+  }
+
+  function formatTime(iso) {
+    const d = iso ? new Date(iso) : new Date();
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function appendMessage(role, text, timestamp, tagLabel) {
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+    div.textContent = text;
+
+    if (role !== 'system') {
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      if (tagLabel) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = tagLabel;
+        meta.appendChild(tag);
       }
+      const time = document.createElement('span');
+      time.textContent = formatTime(timestamp);
+      meta.appendChild(time);
+      div.appendChild(meta);
     }
-  </script>
+
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return div;
+  }
+
+  async function checkHealth() {
+    const dot = document.getElementById('serverDot');
+    const txt = document.getElementById('statusText');
+    try {
+      const res = await fetch(`${cfg.url}/health`);
+      const data = await res.json();
+      if (data && data.ok) {
+        dot.classList.add('on');
+        txt.textContent = `Online · MQTT ${data.mqtt_connected ? 'ON' : 'OFF'}`;
+      } else {
+        dot.classList.remove('on');
+        txt.textContent = 'Server error';
+      }
+    } catch {
+      dot.classList.remove('on');
+      txt.textContent = 'Offline';
+    }
+  }
+
+  async function loadChatHistory() {
+    try {
+      const res = await fetch(`${cfg.url}/chats?id=${encodeURIComponent(cfg.session)}`, {
+        headers: { 'x-api-key': cfg.key }
+      });
+      const data = await res.json();
+      messagesEl.innerHTML = '';
+      if (data && data.ok && Array.isArray(data.chat_history) && data.chat_history.length) {
+        data.chat_history.forEach(m => {
+          const role = m.role === 'user' ? 'user' : 'assistant';
+          appendMessage(role, m.content || '', m.timestamp);
+        });
+      } else {
+        appendMessage('system', 'Connected to Drake. Send a message or use Lights to ask Drake.');
+      }
+    } catch {
+      messagesEl.innerHTML = '';
+      appendMessage('system', 'Could not load chat history. Check server URL / API key in ⚙️.');
+    }
+  }
+
+  async function loadPresets() {
+    const box = document.getElementById('presetList');
+    try {
+      const res = await fetch(`${cfg.url}/lights/presets`, {
+        headers: { 'x-api-key': cfg.key }
+      });
+      const data = await res.json();
+      const names = data && data.ok && data.presets ? Object.keys(data.presets) : [];
+      if (!names.length) {
+        box.innerHTML = '<span class="card-sub">No saved presets yet. Ask Drake to save one!</span>';
+        return;
+      }
+      box.innerHTML = '';
+      names.forEach(name => {
+        const btn = document.createElement('button');
+        btn.className = 'preset-chip';
+        btn.textContent = name;
+        btn.onclick = () => askDrakeLight(`Apply my "${name}" light preset.`);
+        box.appendChild(btn);
+      });
+    } catch {
+      box.innerHTML = '<span class="card-sub">Could not fetch presets.</span>';
+    }
+  }
+
+  async function sendToDrakeAI(text, tagLabel = null) {
+    if (!text || !text.trim()) return;
+    const clean = text.trim();
+
+    appendMessage('user', clean, new Date().toISOString(), tagLabel);
+    const thinkingEl = appendMessage('system', 'Drake is thinking...');
+    sendBtn.disabled = true;
+
+    try {
+      const res = await fetch(`${cfg.url}/drake/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': cfg.key
+        },
+        body: JSON.stringify({
+          session_id: cfg.session,
+          sender_name: cfg.name,
+          mode: cfg.mode,
+          message: clean
+        })
+      });
+
+      const data = await res.json();
+      thinkingEl.remove();
+
+      if (!res.ok || !data.ok) {
+        appendMessage('system', `Error: ${data.error || res.statusText}`);
+        return;
+      }
+
+      const aiTag = data.light_cmd ? 'MQTT' : null;
+      appendMessage('assistant', data.reply || 'Done.', new Date().toISOString(), aiTag);
+
+      // Update status dot from response
+      document.getElementById('serverDot').classList.add('on');
+      document.getElementById('statusText').textContent = `Online · MQTT ${data.mqtt_connected ? 'ON' : 'OFF'}`;
+    } catch (err) {
+      thinkingEl.remove();
+      appendMessage('system', `Network error: ${err.message}`);
+    } finally {
+      sendBtn.disabled = false;
+      chatInput.focus();
+    }
+  }
+
+  function handleSend(e) {
+    e.preventDefault();
+    const text = chatInput.value;
+    chatInput.value = '';
+    sendToDrakeAI(text);
+  }
+
+  function askDrakeLight(promptText) {
+    // Switch to chat on mobile so you see Drake's response immediately
+    if (window.innerWidth <= 860) setMobileTab('chat');
+    sendToDrakeAI(promptText, 'Via Lights');
+  }
+
+  function applySideColor() {
+    const hex = document.getElementById('sideColorPicker').value.toUpperCase();
+    askDrakeLight(`Turn on my side lights and set them to ${hex}.`);
+  }
+
+  // Boot
+  setMode(cfg.mode);
+  document.getElementById('sessionLabel').textContent = cfg.session;
+  checkHealth();
+  loadChatHistory();
+  loadPresets();
+  setInterval(checkHealth, 30000);
+</script>
 </body>
 </html>
