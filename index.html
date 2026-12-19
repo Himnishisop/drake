@@ -2,677 +2,531 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Drake — Room & Chat Console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Drake Console</title>
 <style>
   :root {
-    --bg: #0b141a;
-    --panel: #111b21;
-    --panel-2: #202c33;
-    --border: #2a3942;
-    --text: #e9edef;
-    --muted: #8696a0;
-    --accent: #00a884;
-    --accent-hover: #06cf9c;
-    --bubble-in: #202c33;
-    --bubble-out: #005c4b;
-    --danger: #f15c6d;
+    --bg: #090b0e;
+    --panel: #11151b;
+    --panel-2: #181e27;
+    --border: #27303f;
+    --text: #f3f5f8;
+    --muted: #93a0b4;
+    --crimson: #e11d48;
+    --ok: #10b981;
     --warn: #f59e0b;
+    --err: #ef4444;
+    --out: #1f2937;
+    --in: #141a22;
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden;
+  }
 
-  /* Top Bar */
+  .shell {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100%;
+    height: 100dvh;
+  }
+
   header {
-    background: var(--panel-2);
-    border-bottom: 1px solid var(--border);
-    padding: 10px 16px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .avatar {
-    width: 38px; height: 38px; border-radius: 50%;
-    background: linear-gradient(135deg, #00a884, #0b5c4d);
-    display: grid; place-items: center; font-weight: 700; font-size: 16px; color: #fff;
-  }
-  .brand h1 { font-size: 15px; font-weight: 600; }
-  .status-line { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); display: inline-block; }
-  .dot.on { background: var(--accent); }
-
-  .header-actions { display: flex; align-items: center; gap: 8px; }
-  .tab-btn, .icon-btn {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 7px 12px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 12.5px;
-    transition: 0.15s;
-  }
-  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #041310; font-weight: 600; }
-  .icon-btn:hover, .tab-btn:hover:not(.active) { background: rgba(255,255,255,0.06); }
-
-  /* Layout */
-  .app { display: flex; flex: 1; min-height: 0; }
-
-  /* Chat Column */
-  .chat-pane {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    background:
-      radial-gradient(circle at 20% 20%, rgba(0,168,132,0.04), transparent 40%),
-      radial-gradient(circle at 80% 80%, rgba(0,92,75,0.06), transparent 40%),
-      var(--bg);
-  }
-  .chat-toolbar {
+    gap: 8px;
+    padding: 10px 12px;
     background: var(--panel);
     border-bottom: 1px solid var(--border);
-    padding: 8px 14px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+  }
+  .title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .badge {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--crimson); color: #fff; font-weight: 800;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .title-wrap h1 { font-size: 15px; line-height: 1.1; }
+  .sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--err); flex-shrink: 0; }
+  .dot.ok { background: var(--ok); }
+
+  .hdr-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  button {
+    font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  button:active { transform: scale(0.98); }
+  button.primary { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+  button.active { border-color: var(--crimson); background: rgba(225,29,72,0.18); color: #fda4af; }
+  button.on { border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.14); color: #6ee7b7; }
+  button.off { border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.14); color: #fca5a5; }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    min-height: 0;
+    height: 100%;
+  }
+
+  /* Chat */
+  .chat {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-height: 0;
+    height: 100%;
+  }
+  .chat-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
     font-size: 12px;
   }
-  .mode-toggle {
-    display: flex;
-    background: var(--panel-2);
-    border-radius: 8px;
-    padding: 2px;
-    border: 1px solid var(--border);
-  }
-  .mode-toggle button {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    padding: 4px 10px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 11.5px;
-    font-weight: 600;
-  }
-  .mode-toggle button.active { background: var(--accent); color: #041310; }
+  .seg { display: inline-flex; background: var(--bg); padding: 2px; border-radius: 8px; border: 1px solid var(--border); }
+  .seg button { border: none; background: transparent; padding: 4px 9px; border-radius: 6px; font-size: 11.5px; }
+  .seg button.active { background: var(--crimson); color: #fff; }
 
-  .messages {
-    flex: 1;
+  .log {
     overflow-y: auto;
-    padding: 16px 6%;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
+    min-height: 0;
   }
   .msg {
-    max-width: 78%;
-    padding: 8px 12px 6px;
-    border-radius: 10px;
+    max-width: 85%;
+    padding: 9px 12px;
+    border-radius: 12px;
     font-size: 13.5px;
-    line-height: 1.42;
+    line-height: 1.4;
     white-space: pre-wrap;
-    word-wrap: break-word;
-    position: relative;
-    box-shadow: 0 1px 1px rgba(0,0,0,0.25);
+    word-break: break-word;
   }
-  .msg.user {
-    align-self: flex-end;
-    background: var(--bubble-out);
-    border-top-right-radius: 2px;
-  }
-  .msg.assistant {
-    align-self: flex-start;
-    background: var(--bubble-in);
-    border-top-left-radius: 2px;
-  }
-  .msg.system {
-    align-self: center;
-    background: rgba(32,44,51,0.85);
-    color: var(--muted);
-    font-size: 11.5px;
-    padding: 5px 12px;
-    border-radius: 999px;
-  }
-  .msg-meta {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 6px;
-    font-size: 10px;
-    color: rgba(233,237,239,0.58);
-    margin-top: 3px;
-  }
-  .tag {
-    background: rgba(0,168,132,0.18);
-    color: #53e3c2;
-    font-size: 9.5px;
-    padding: 1px 5px;
-    border-radius: 4px;
-    font-weight: 600;
-  }
+  .msg.user { align-self: flex-end; background: var(--out); border: 1px solid #374151; }
+  .msg.bot { align-self: flex-start; background: var(--in); border: 1px solid var(--border); }
+  .msg.sys { align-self: center; background: transparent; color: var(--muted); font-size: 11.5px; padding: 2px 6px; }
+  .meta { font-size: 10px; color: var(--muted); margin-top: 4px; text-align: right; }
 
   .composer {
-    background: var(--panel-2);
-    border-top: 1px solid var(--border);
-    padding: 10px 14px;
     display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-shrink: 0;
+    gap: 8px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 1px solid var(--border);
   }
   .composer input {
-    flex: 1;
-    background: #2a3942;
-    border: none;
-    outline: none;
-    color: var(--text);
-    padding: 11px 14px;
-    border-radius: 10px;
-    font-size: 14px;
+    flex: 1; min-width: 0;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 12px; font-size: 15px; outline: none;
   }
-  .composer input::placeholder { color: var(--muted); }
-  .send-btn {
-    background: var(--accent);
-    color: #041310;
-    border: none;
-    padding: 11px 18px;
-    border-radius: 10px;
-    font-weight: 700;
-    cursor: pointer;
-    font-size: 13.5px;
-  }
-  .send-btn:hover { background: var(--accent-hover); }
-  .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .composer input:focus { border-color: var(--crimson); }
 
-  /* Lights Panel */
-  .lights-pane {
-    width: 360px;
-    flex-shrink: 0;
-    background: var(--panel);
+  /* Lights */
+  .lights {
     border-left: 1px solid var(--border);
+    background: var(--panel);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
-    padding: 16px;
-    gap: 14px;
-  }
-  .section-note {
-    background: rgba(0,168,132,0.1);
-    border: 1px solid rgba(0,168,132,0.3);
-    color: #a9f0de;
-    font-size: 12px;
-    padding: 9px 11px;
-    border-radius: 8px;
-    line-height: 1.4;
+    gap: 10px;
+    min-height: 0;
   }
   .card {
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 13px;
+    padding: 11px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
   }
-  .card-head { display: flex; justify-content: space-between; align-items: center; }
-  .card-title { font-size: 14px; font-weight: 600; }
+  .card-top { display: flex; justify-content: space-between; align-items: center; }
+  .card-title { font-size: 13px; font-weight: 700; }
   .card-sub { font-size: 11px; color: var(--muted); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .color-row { display: flex; gap: 8px; align-items: center; }
+  input[type="color"] { width: 44px; height: 36px; border: none; background: transparent; cursor: pointer; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
 
-  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .ctrl-btn {
-    border: 1px solid var(--border);
-    background: #17232a;
-    color: var(--text);
-    padding: 9px 10px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 12.5px;
-    font-weight: 600;
-    transition: 0.15s;
+  /* Settings modal */
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+    display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
   }
-  .ctrl-btn.on { background: rgba(0,168,132,0.2); border-color: var(--accent); color: #5ef2d1; }
-  .ctrl-btn.off { background: rgba(241,92,109,0.14); border-color: rgba(241,92,109,0.5); color: #ff9aa5; }
-  .ctrl-btn:hover { filter: brightness(1.12); }
-
-  .color-row { display: flex; align-items: center; gap: 8px; }
-  input[type="color"] {
-    width: 44px; height: 36px; border: 1px solid var(--border);
-    border-radius: 8px; background: transparent; cursor: pointer; padding: 2px;
-  }
-  .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
-  .swatch {
-    width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2);
-    cursor: pointer; transition: transform 0.12s;
-  }
-  .swatch:hover { transform: scale(1.12); }
-
-  .preset-list { display: flex; flex-wrap: wrap; gap: 7px; }
-  .preset-chip {
-    background: #17232a;
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 6px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    cursor: pointer;
-  }
-  .preset-chip:hover { border-color: var(--accent); color: #5ef2d1; }
-
-  /* Settings Modal */
-  .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
-    display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
-  }
-  .modal-backdrop.open { display: flex; }
+  .backdrop.open { display: flex; }
   .modal {
-    background: var(--panel-2); border: 1px solid var(--border);
-    border-radius: 14px; width: 100%; max-width: 420px; padding: 18px;
-    display: flex; flex-direction: column; gap: 12px;
+    width: 100%; max-width: 400px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
   }
-  .modal h2 { font-size: 16px; }
-  .field { display: flex; flex-direction: column; gap: 5px; }
-  .field label { font-size: 12px; color: var(--muted); }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11.5px; color: var(--muted); }
   .field input {
-    background: #111b21; border: 1px solid var(--border); color: var(--text);
-    padding: 9px 11px; border-radius: 8px; font-size: 13px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 10px; font-size: 13px;
   }
 
-  /* Responsive */
-  @media (max-width: 860px) {
-    .app { position: relative; }
-    .lights-pane {
-      position: absolute; inset: 0; width: 100%; border-left: none;
-      display: none; z-index: 10;
+  .mobile-only { display: none; }
+  @media (max-width: 820px) {
+    .mobile-only { display: inline-flex; }
+    .main { grid-template-columns: 1fr; }
+    .lights {
+      display: none;
+      border-left: none;
+      padding-bottom: calc(16px + env(safe-area-inset-bottom));
     }
-    .app.show-lights .lights-pane { display: flex; }
-    .app.show-lights .chat-pane { display: none; }
-    .msg { max-width: 88%; }
+    .shell.view-lights .chat { display: none; }
+    .shell.view-lights .lights { display: flex; }
   }
 </style>
 </head>
 <body>
-
-<header>
-  <div class="brand">
-    <div class="avatar">D</div>
-    <div>
-      <h1>Drake</h1>
-      <div class="status-line">
-        <span class="dot" id="serverDot"></span>
-        <span id="statusText">Checking server...</span>
+<div class="shell" id="shell">
+  <header>
+    <div class="title-wrap">
+      <div class="badge">D</div>
+      <div style="min-width:0;">
+        <h1>Drake</h1>
+        <div class="sub">
+          <span class="dot" id="dot"></span>
+          <span id="statusText">Disconnected</span>
+        </div>
       </div>
     </div>
+    <div class="hdr-btns">
+      <button class="mobile-only active" id="btnChatView" onclick="setView('chat')">Chat</button>
+      <button class="mobile-only" id="btnLightsView" onclick="setView('lights')">Lights</button>
+      <button onclick="openSettings()">Config</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="chat">
+      <div class="chat-bar">
+        <div class="seg">
+          <button id="mPersonal" class="active" onclick="setMode('personal')">Personal</button>
+          <button id="mBusiness" onclick="setMode('business')">Business</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button onclick="pingHealth()">Ping</button>
+          <button onclick="loadHistory()">Sync</button>
+        </div>
+      </div>
+      <div class="log" id="log"></div>
+      <form class="composer" onsubmit="onSend(event)">
+        <input id="input" type="text" placeholder="Message Drake..." autocomplete="off" />
+        <button class="primary" id="sendBtn" type="submit">Send</button>
+      </form>
+    </section>
+
+    <aside class="lights">
+      <div class="card">
+        <div class="card-top">
+          <div>
+            <div class="card-title">Light Dispatch</div>
+            <div class="card-sub" id="dispatchDesc">Direct MQTT (/lights/cmd)</div>
+          </div>
+          <div class="seg">
+            <button id="dDirect" class="active" onclick="setDispatch('direct')">Direct</button>
+            <button id="dAi" onclick="setDispatch('ai')">Via AI</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">All Lights</div>
+        <div class="row2">
+          <button class="on" onclick="lightAction('all','ON',null,'Turn ON all lights')">All ON</button>
+          <button class="off" onclick="lightAction('all','OFF',null,'Turn OFF all lights')">All OFF</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Side Lights (CLK-BLEDDM)</div>
+        <div class="row2">
+          <button class="on" onclick="lightAction('clk','ON',null,'Turn ON side lights')">Side ON</button>
+          <button class="off" onclick="lightAction('clk','OFF',null,'Turn OFF side lights')">Side OFF</button>
+        </div>
+        <div class="color-row">
+          <input type="color" id="picker" value="#e11d48" />
+          <button style="flex:1;" onclick="sendPickerColor()">Set Color</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Neon Light (GATT--DEMO)</div>
+        <div class="row2">
+          <button class="on" onclick="lightAction('gatt','ON',null,'Turn ON neon light')">Neon ON</button>
+          <button class="off" onclick="lightAction('gatt','OFF',null,'Turn OFF neon light')">Neon OFF</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <div class="card-title">Presets</div>
+          <button onclick="loadPresets()">Reload</button>
+        </div>
+        <div class="presets" id="presets"><span class="card-sub">None loaded</span></div>
+      </div>
+    </aside>
   </div>
-  <div class="header-actions">
-    <button class="tab-btn active" id="tabChat" onclick="setMobileTab('chat')">Chat</button>
-    <button class="tab-btn" id="tabLights" onclick="setMobileTab('lights')">Lights</button>
-    <button class="icon-btn" onclick="openSettings()">⚙️</button>
-  </div>
-</header>
-
-<div class="app" id="appRoot">
-  <!-- WHATSAPP-STYLE CHAT PANE -->
-  <section class="chat-pane">
-    <div class="chat-toolbar">
-      <div class="mode-toggle">
-        <button id="modePersonal" class="active" onclick="setMode('personal')">Personal</button>
-        <button id="modeBusiness" onclick="setMode('business')">Business</button>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <span id="sessionLabel" style="color:var(--muted);"></span>
-        <button class="icon-btn" style="padding:4px 8px;font-size:11px;" onclick="loadChatHistory()">↻ Sync</button>
-      </div>
-    </div>
-
-    <div class="messages" id="messages"></div>
-
-    <form class="composer" onsubmit="handleSend(event)">
-      <input type="text" id="chatInput" placeholder="Message Drake (e.g. turn on side lights blue, schedule reminder...)" autocomplete="off" />
-      <button type="submit" class="send-btn" id="sendBtn">Send</button>
-    </form>
-  </section>
-
-  <!-- SEPARATE LIGHT CONTROL PANE (ROUTES ALL COMMANDS THROUGH DRAKE AI) -->
-  <aside class="lights-pane">
-    <div class="section-note">
-      Every button here <strong>asks Drake AI</strong> via <code>/drake/chat</code> instead of firing directly—so Drake decides, executes over MQTT, and logs it in chat.
-    </div>
-
-    <!-- Master All Lights -->
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <div class="card-title">All Lights</div>
-          <div class="card-sub">Master switch (side + neon)</div>
-        </div>
-      </div>
-      <div class="btn-row">
-        <button class="ctrl-btn on" onclick="askDrakeLight('Turn ON all my room lights.')">All ON</button>
-        <button class="ctrl-btn off" onclick="askDrakeLight('Turn OFF all my room lights.')">All OFF</button>
-      </div>
-    </div>
-
-    <!-- Side Lights (CLK-BLEDDM) -->
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <div class="card-title">Side Lights (RGB)</div>
-          <div class="card-sub">CLK-BLEDDM · ON/OFF + Colors</div>
-        </div>
-      </div>
-      <div class="btn-row">
-        <button class="ctrl-btn on" onclick="askDrakeLight('Turn ON my side lights.')">Side ON</button>
-        <button class="ctrl-btn off" onclick="askDrakeLight('Turn OFF my side lights.')">Side OFF</button>
-      </div>
-      <div class="color-row">
-        <input type="color" id="sideColorPicker" value="#6b21a8" />
-        <button class="ctrl-btn" style="flex:1;" onclick="applySideColor()">Ask Drake: Set Color</button>
-      </div>
-      <div class="swatches">
-        <div class="swatch" style="background:#ef4444" title="Red" onclick="askDrakeLight('Set my side lights to red (#EF4444).')"></div>
-        <div class="swatch" style="background:#3b82f6" title="Blue" onclick="askDrakeLight('Set my side lights to blue (#3B82F6).')"></div>
-        <div class="swatch" style="background:#a855f7" title="Purple" onclick="askDrakeLight('Set my side lights to purple (#A855F7).')"></div>
-        <div class="swatch" style="background:#00a884" title="Teal" onclick="askDrakeLight('Set my side lights to teal (#00A884).')"></div>
-        <div class="swatch" style="background:#f59e0b" title="Warm Amber" onclick="askDrakeLight('Set my side lights to warm amber (#F59E0B).')"></div>
-        <div class="swatch" style="background:#f8fafc" title="White" onclick="askDrakeLight('Set my side lights to pure white (#FFFFFF).')"></div>
-      </div>
-    </div>
-
-    <!-- Neon Light (GATT--DEMO) -->
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <div class="card-title">Neon Light</div>
-          <div class="card-sub">GATT--DEMO · Power only (no colors)</div>
-        </div>
-      </div>
-      <div class="btn-row">
-        <button class="ctrl-btn on" onclick="askDrakeLight('Turn ON my neon light.')">Neon ON</button>
-        <button class="ctrl-btn off" onclick="askDrakeLight('Turn OFF my neon light.')">Neon OFF</button>
-      </div>
-    </div>
-
-    <!-- Saved Presets -->
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <div class="card-title">Saved Presets</div>
-          <div class="card-sub">Loaded from Drake memory</div>
-        </div>
-        <button class="icon-btn" style="padding:3px 8px;font-size:11px;" onclick="loadPresets()">↻</button>
-      </div>
-      <div class="preset-list" id="presetList">
-        <span class="card-sub">Loading presets...</span>
-      </div>
-    </div>
-  </aside>
 </div>
 
-<!-- SETTINGS MODAL -->
-<div class="modal-backdrop" id="settingsModal">
+<div class="backdrop" id="modal">
   <div class="modal">
-    <h2>Server Settings</h2>
+    <h3>Connection Config</h3>
     <div class="field">
       <label>Server URL</label>
-      <input id="cfgUrl" placeholder="https://drakewaha.onrender.com" />
+      <input id="cfgUrl" />
     </div>
     <div class="field">
       <label>API Key (x-api-key)</label>
-      <input id="cfgKey" placeholder="1234" />
+      <input id="cfgKey" />
     </div>
     <div class="field">
       <label>Session ID</label>
-      <input id="cfgSession" placeholder="web-himnish" />
+      <input id="cfgSession" />
     </div>
-    <div class="field">
-      <label>Your Name</label>
-      <input id="cfgName" placeholder="Himnish" />
-    </div>
-    <div class="btn-row" style="margin-top:6px;">
-      <button class="ctrl-btn" onclick="closeSettings()">Cancel</button>
-      <button class="ctrl-btn on" onclick="saveSettings()">Save & Connect</button>
+    <div class="row2">
+      <button onclick="closeSettings()">Cancel</button>
+      <button class="primary" onclick="saveSettings()">Save</button>
     </div>
   </div>
 </div>
 
 <script>
-  const DEFAULTS = {
-    url: 'https://drakewaha.onrender.com',
-    key: '1234',
-    session: 'web-himnish',
-    name: 'Himnish',
-    mode: 'personal'
+  const cfg = {
+    url: localStorage.getItem('drake_url') || 'https://drakewaha.onrender.com',
+    key: localStorage.getItem('drake_key') || '1234',
+    session: localStorage.getItem('drake_session') || 'web-himnish',
+    mode: localStorage.getItem('drake_mode') || 'personal',
+    dispatch: localStorage.getItem('drake_dispatch') || 'direct'
   };
 
-  let cfg = {
-    url: localStorage.getItem('drake_url') || DEFAULTS.url,
-    key: localStorage.getItem('drake_key') || DEFAULTS.key,
-    session: localStorage.getItem('drake_session') || DEFAULTS.session,
-    name: localStorage.getItem('drake_name') || DEFAULTS.name,
-    mode: localStorage.getItem('drake_mode') || DEFAULTS.mode
-  };
+  const logEl = document.getElementById('log');
+  const inputEl = document.getElementById('input');
 
-  const messagesEl = document.getElementById('messages');
-  const chatInput = document.getElementById('chatInput');
-  const sendBtn = document.getElementById('sendBtn');
-
-  function setMobileTab(tab) {
-    const root = document.getElementById('appRoot');
-    document.getElementById('tabChat').classList.toggle('active', tab === 'chat');
-    document.getElementById('tabLights').classList.toggle('active', tab === 'lights');
-    root.classList.toggle('show-lights', tab === 'lights');
+  function setView(v) {
+    const shell = document.getElementById('shell');
+    shell.classList.toggle('view-lights', v === 'lights');
+    document.getElementById('btnChatView').classList.toggle('active', v === 'chat');
+    document.getElementById('btnLightsView').classList.toggle('active', v === 'lights');
   }
 
-  function setMode(mode) {
-    cfg.mode = mode;
-    localStorage.setItem('drake_mode', mode);
-    document.getElementById('modePersonal').classList.toggle('active', mode === 'personal');
-    document.getElementById('modeBusiness').classList.toggle('active', mode === 'business');
+  function setMode(m) {
+    cfg.mode = m;
+    localStorage.setItem('drake_mode', m);
+    document.getElementById('mPersonal').classList.toggle('active', m === 'personal');
+    document.getElementById('mBusiness').classList.toggle('active', m === 'business');
+  }
+
+  function setDispatch(d) {
+    cfg.dispatch = d;
+    localStorage.setItem('drake_dispatch', d);
+    document.getElementById('dDirect').classList.toggle('active', d === 'direct');
+    document.getElementById('dAi').classList.toggle('active', d === 'ai');
+    document.getElementById('dispatchDesc').textContent =
+      d === 'direct' ? 'Direct MQTT (/lights/cmd)' : 'Via Drake AI (/drake/chat)';
   }
 
   function openSettings() {
-    document.getElementById('cfgUrl').value = cfg.url;
-    document.getElementById('cfgKey').value = cfg.key;
-    document.getElementById('cfgSession').value = cfg.session;
-    document.getElementById('cfgName').value = cfg.name;
-    document.getElementById('settingsModal').classList.add('open');
+    cfgUrl.value = cfg.url;
+    cfgKey.value = cfg.key;
+    cfgSession.value = cfg.session;
+    modal.classList.add('open');
   }
-
-  function closeSettings() {
-    document.getElementById('settingsModal').classList.remove('open');
-  }
-
+  function closeSettings() { modal.classList.remove('open'); }
   function saveSettings() {
-    cfg.url = document.getElementById('cfgUrl').value.trim().replace(/\/+$/, '') || DEFAULTS.url;
-    cfg.key = document.getElementById('cfgKey').value.trim() || DEFAULTS.key;
-    cfg.session = document.getElementById('cfgSession').value.trim() || DEFAULTS.session;
-    cfg.name = document.getElementById('cfgName').value.trim() || DEFAULTS.name;
-
+    cfg.url = cfgUrl.value.trim().replace(/\/+$/, '') || cfg.url;
+    cfg.key = cfgKey.value.trim() || cfg.key;
+    cfg.session = cfgSession.value.trim() || cfg.session;
     localStorage.setItem('drake_url', cfg.url);
     localStorage.setItem('drake_key', cfg.key);
     localStorage.setItem('drake_session', cfg.session);
-    localStorage.setItem('drake_name', cfg.name);
-
-    document.getElementById('sessionLabel').textContent = cfg.session;
     closeSettings();
-    checkHealth();
-    loadChatHistory();
+    pingHealth();
+    loadHistory();
     loadPresets();
   }
 
-  function formatTime(iso) {
-    const d = iso ? new Date(iso) : new Date();
-    if (isNaN(d.getTime())) return '';
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }
-
-  function appendMessage(role, text, timestamp, tagLabel) {
-    const div = document.createElement('div');
-    div.className = `msg ${role}`;
-    div.textContent = text;
-
-    if (role !== 'system') {
-      const meta = document.createElement('div');
-      meta.className = 'msg-meta';
-      if (tagLabel) {
-        const tag = document.createElement('span');
-        tag.className = 'tag';
-        tag.textContent = tagLabel;
-        meta.appendChild(tag);
-      }
-      const time = document.createElement('span');
-      time.textContent = formatTime(timestamp);
-      meta.appendChild(time);
-      div.appendChild(meta);
+  function addMsg(kind, text, tag = '') {
+    const el = document.createElement('div');
+    el.className = `msg ${kind}`;
+    el.textContent = text;
+    if (kind !== 'sys') {
+      const m = document.createElement('div');
+      m.className = 'meta';
+      const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      m.textContent = tag ? `${tag} · ${t}` : t;
+      el.appendChild(m);
     }
-
-    messagesEl.appendChild(div);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
-    return div;
+    logEl.appendChild(el);
+    logEl.scrollTop = logEl.scrollHeight;
+    return el;
   }
 
-  async function checkHealth() {
-    const dot = document.getElementById('serverDot');
-    const txt = document.getElementById('statusText');
+  function setStatus(ok, text) {
+    document.getElementById('dot').classList.toggle('ok', ok);
+    document.getElementById('statusText').textContent = text;
+  }
+
+  async function api(path, opts = {}) {
+    const res = await fetch(`${cfg.url}${path}`, {
+      ...opts,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': cfg.key,
+        ...(opts.headers || {})
+      }
+    });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch {}
+    if (!res.ok) {
+      throw new Error((json && json.error) || `HTTP ${res.status}`);
+    }
+    return json || {};
+  }
+
+  async function pingHealth() {
     try {
       const res = await fetch(`${cfg.url}/health`);
       const data = await res.json();
-      if (data && data.ok) {
-        dot.classList.add('on');
-        txt.textContent = `Online · MQTT ${data.mqtt_connected ? 'ON' : 'OFF'}`;
-      } else {
-        dot.classList.remove('on');
-        txt.textContent = 'Server error';
-      }
-    } catch {
-      dot.classList.remove('on');
-      txt.textContent = 'Offline';
+      setStatus(Boolean(data.ok), `Online · MQTT ${data.mqtt_connected ? 'OK' : 'DOWN'}`);
+    } catch (e) {
+      setStatus(false, `Offline (${e.message})`);
     }
   }
 
-  async function loadChatHistory() {
+  async function loadHistory() {
     try {
-      const res = await fetch(`${cfg.url}/chats?id=${encodeURIComponent(cfg.session)}`, {
-        headers: { 'x-api-key': cfg.key }
-      });
-      const data = await res.json();
-      messagesEl.innerHTML = '';
-      if (data && data.ok && Array.isArray(data.chat_history) && data.chat_history.length) {
-        data.chat_history.forEach(m => {
-          const role = m.role === 'user' ? 'user' : 'assistant';
-          appendMessage(role, m.content || '', m.timestamp);
-        });
-      } else {
-        appendMessage('system', 'Connected to Drake. Send a message or use Lights to ask Drake.');
+      const data = await api(`/chats?id=${encodeURIComponent(cfg.session)}`);
+      logEl.innerHTML = '';
+      const list = Array.isArray(data.chat_history) ? data.chat_history : [];
+      if (!list.length) {
+        addMsg('sys', 'Ready. Type a message or toggle Lights.');
+        return;
       }
-    } catch {
-      messagesEl.innerHTML = '';
-      appendMessage('system', 'Could not load chat history. Check server URL / API key in ⚙️.');
+      list.forEach(m => addMsg(m.role === 'user' ? 'user' : 'bot', m.content || ''));
+    } catch (e) {
+      addMsg('sys', `Sync failed: ${e.message}`);
     }
   }
 
   async function loadPresets() {
-    const box = document.getElementById('presetList');
+    const box = document.getElementById('presets');
     try {
-      const res = await fetch(`${cfg.url}/lights/presets`, {
-        headers: { 'x-api-key': cfg.key }
-      });
-      const data = await res.json();
-      const names = data && data.ok && data.presets ? Object.keys(data.presets) : [];
+      const data = await api('/lights/presets');
+      const names = Object.keys(data.presets || {});
       if (!names.length) {
-        box.innerHTML = '<span class="card-sub">No saved presets yet. Ask Drake to save one!</span>';
+        box.innerHTML = '<span class="card-sub">No presets</span>';
         return;
       }
       box.innerHTML = '';
       names.forEach(name => {
-        const btn = document.createElement('button');
-        btn.className = 'preset-chip';
-        btn.textContent = name;
-        btn.onclick = () => askDrakeLight(`Apply my "${name}" light preset.`);
-        box.appendChild(btn);
+        const b = document.createElement('button');
+        b.textContent = name;
+        b.onclick = () => presetAction(name);
+        box.appendChild(b);
       });
     } catch {
-      box.innerHTML = '<span class="card-sub">Could not fetch presets.</span>';
+      box.innerHTML = '<span class="card-sub">Failed to load</span>';
     }
   }
 
-  async function sendToDrakeAI(text, tagLabel = null) {
-    if (!text || !text.trim()) return;
-    const clean = text.trim();
+  async function lightAction(target, state, hex, promptText) {
+    if (window.innerWidth <= 820) setView('chat');
+    if (cfg.dispatch === 'direct') {
+      addMsg('user', `${target.toUpperCase()} ${state}${hex ? ' ' + hex : ''}`, 'Direct');
+      try {
+        const data = await api('/lights/cmd', {
+          method: 'POST',
+          body: JSON.stringify({ target, state, hex })
+        });
+        setStatus(true, `Online · MQTT ${data.mqtt_connected ? 'OK' : 'DOWN'}`);
+        addMsg('bot', data.ok ? 'MQTT published.' : 'MQTT publish failed (check broker).', 'Direct');
+      } catch (e) {
+        addMsg('bot', `Light error: ${e.message}`, 'Error');
+      }
+      return;
+    }
+    await sendChat(promptText, 'Via AI');
+  }
 
-    appendMessage('user', clean, new Date().toISOString(), tagLabel);
-    const thinkingEl = appendMessage('system', 'Drake is thinking...');
+  async function presetAction(name) {
+    if (window.innerWidth <= 820) setView('chat');
+    if (cfg.dispatch === 'direct') {
+      addMsg('user', `Preset: ${name}`, 'Direct');
+      try {
+        const data = await api('/lights/cmd', {
+          method: 'POST',
+          body: JSON.stringify({ target: 'preset', preset_name: name })
+        });
+        addMsg('bot', data.ok ? `Preset "${name}" sent.` : 'Preset failed.', 'Direct');
+      } catch (e) {
+        addMsg('bot', `Preset error: ${e.message}`, 'Error');
+      }
+      return;
+    }
+    await sendChat(`Apply my "${name}" light preset.`, 'Via AI');
+  }
+
+  function sendPickerColor() {
+    const hex = document.getElementById('picker').value.toUpperCase();
+    lightAction('clk', 'ON', hex, `Turn on side lights and set them to ${hex}.`);
+  }
+
+  async function sendChat(text, tag = '') {
+    const clean = (text || '').trim();
+    if (!clean) return;
+    addMsg('user', clean, tag);
+    const pending = addMsg('sys', 'Thinking...');
     sendBtn.disabled = true;
-
     try {
-      const res = await fetch(`${cfg.url}/drake/chat`, {
+      const data = await api('/drake/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': cfg.key
-        },
         body: JSON.stringify({
           session_id: cfg.session,
-          sender_name: cfg.name,
+          sender_name: 'Himnish',
           mode: cfg.mode,
           message: clean
         })
       });
-
-      const data = await res.json();
-      thinkingEl.remove();
-
-      if (!res.ok || !data.ok) {
-        appendMessage('system', `Error: ${data.error || res.statusText}`);
-        return;
-      }
-
-      const aiTag = data.light_cmd ? 'MQTT' : null;
-      appendMessage('assistant', data.reply || 'Done.', new Date().toISOString(), aiTag);
-
-      // Update status dot from response
-      document.getElementById('serverDot').classList.add('on');
-      document.getElementById('statusText').textContent = `Online · MQTT ${data.mqtt_connected ? 'ON' : 'OFF'}`;
-    } catch (err) {
-      thinkingEl.remove();
-      appendMessage('system', `Network error: ${err.message}`);
+      pending.remove();
+      setStatus(true, `Online · MQTT ${data.mqtt_connected ? 'OK' : 'DOWN'}`);
+      addMsg('bot', data.reply || 'Done.', data.light_cmd ? 'MQTT' : '');
+    } catch (e) {
+      pending.remove();
+      addMsg('bot', `Chat error: ${e.message}`, 'Error');
     } finally {
       sendBtn.disabled = false;
-      chatInput.focus();
+      inputEl.focus();
     }
   }
 
-  function handleSend(e) {
+  function onSend(e) {
     e.preventDefault();
-    const text = chatInput.value;
-    chatInput.value = '';
-    sendToDrakeAI(text);
+    const t = inputEl.value;
+    inputEl.value = '';
+    sendChat(t);
   }
 
-  function askDrakeLight(promptText) {
-    // Switch to chat on mobile so you see Drake's response immediately
-    if (window.innerWidth <= 860) setMobileTab('chat');
-    sendToDrakeAI(promptText, 'Via Lights');
-  }
-
-  function applySideColor() {
-    const hex = document.getElementById('sideColorPicker').value.toUpperCase();
-    askDrakeLight(`Turn on my side lights and set them to ${hex}.`);
-  }
-
-  // Boot
   setMode(cfg.mode);
-  document.getElementById('sessionLabel').textContent = cfg.session;
-  checkHealth();
-  loadChatHistory();
+  setDispatch(cfg.dispatch);
+  pingHealth();
+  loadHistory();
   loadPresets();
-  setInterval(checkHealth, 30000);
 </script>
 </body>
 </html>
